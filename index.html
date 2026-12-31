@@ -10,7 +10,7 @@ h1{letter-spacing:-1px}
 button,select,label{font:inherit;border:1px solid #ced6da;border-radius:14px;background:white;padding:12px;color:inherit;cursor:pointer}
 button#mic{background:#23476a;color:white;border:none}
 main{background:white;border-radius:24px;padding:20px;margin:20px 0;overflow:hidden}
-svg{width:100%;display:block;margin:15px auto}
+svg{touch-action:pan-y;user-select:none;cursor:grab;width:100%;display:block;margin:15px auto}
 #notes{transition:transform .09s linear}
 progress{accent-color:#008667;width:55%}
 strong{color:#007765}
@@ -31,6 +31,7 @@ label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
 <path d="M0 60H100M0 80H100M0 100H100M0 120H100M0 140H100" stroke="#718197" stroke-width="2"/>
 <text x="18" y="141" font-size="114" fill="#213951">𝄞</text>
 </svg>
+<small>Desliza el pentagrama a la izquierda o derecha para elegir dónde empezar.</small>
 <section><progress id="bar"></progress><button id="restart">Reiniciar</button></section>
 </main>
 <p id="feedback" role="status">Activa el micrófono y toca una nota a la vez en el Casio.</p>
@@ -53,9 +54,11 @@ exercises.push(exercises[2])
 fingerings.push(fingerings[2])
 const eighths = [1,1,2,2,2,4, 1,1,2,2,2,4, 1,1,2,2,2,2,2, 1,1,2,2,2,4]
 let fingers
+let drag=null
 let score, position, previous, candidate, frames
 function start(sequence, digits){
   fingers = digits
+  drag=null
   score = sequence
   position = frames = 0
   resetAttack()
@@ -80,6 +83,37 @@ function start(sequence, digits){
       </g>
     </g>`
   }).join('')
+  render()
+}
+const staff=document.querySelector('svg')
+staff.onpointerdown=event=>{
+  if(!event.isPrimary || event.button!==0)return
+  staff.setPointerCapture(event.pointerId)
+  drag={id:event.pointerId,x:event.clientX,origin:Math.min(position,score.length-1)}
+}
+staff.onpointermove=event=>{
+  if(drag?.id!==event.pointerId)return
+  const distance=drag.x-event.clientX
+  if(!drag.moved && Math.abs(distance)<6)return
+  drag.moved=true
+  const offset=distance*700/staff.getBoundingClientRect().width/90
+  drag.target=Math.max(0,Math.min(score.length-1,drag.origin+offset))
+  $('notes').style.transition='none'
+  $('notes').style.transform='translateX('+(-90*drag.target)+'px)'
+}
+staff.onlostpointercapture=event=>{
+  if(drag?.id!==event.pointerId)return
+  if(drag.moved){
+    position=Math.round(drag.target)
+    for(const [i,note] of Array.from($('notes').children).entries()){
+      if(i>=position)note.style.fill=note.style.color=''
+    }
+    frames=0
+    resetAttack()
+    $('feedback').textContent='Continúa desde la nota resaltada.'
+  }
+  drag=null
+  $('notes').style.transition=''
   render()
 }
 function render(){
@@ -157,6 +191,7 @@ function trackAttack(samples,now){
   if(quietFrames>=2) previous=null
 }
 function listen(analyser,samples){
+  if(drag)return
   analyser.getFloatTimeDomainData(samples)
   const now=context.currentTime*1000
   trackAttack(samples,now)
