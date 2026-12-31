@@ -18,10 +18,11 @@ input{display:none}
 label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
 </style>
 <header><h1>Mi piano</h1><button id="mic">Activar micrófono</button></header>
-<section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option><option>Feliz cumpleaños</option><option selected>Feliz cumpleaños · Versión 2</option></select>
+<section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option><option>Feliz cumpleaños</option><option selected>Feliz cumpleaños · Versión 2</option><option>Cascabel (Jingle Bells)</option></select>
 <label>Cargar MusicXML<input id="file" type="file" accept=".xml,.musicxml"></label></section>
 <main>
 <section><strong id="goal"></strong><span id="count"></span></section>
+<section id="lines" style="display:none"><button id="backLine" aria-label="Pentagrama anterior">←</button><strong id="lineTitle"></strong><button id="nextLine" aria-label="Pentagrama siguiente">→</button></section>
 <strong id="meter"></strong>
 <svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de sol">
 <rect x="181" width="58" height="230" rx="20" fill="#def5ef"/>
@@ -53,6 +54,26 @@ const fingerings = [
 exercises.push(exercises[2])
 fingerings.push(fingerings[2])
 const eighths = [1,1,2,2,2,4, 1,1,2,2,2,4, 1,1,2,2,2,2,2, 1,1,2,2,2,4]
+const lines = [
+  'MI MI MI | MI MI MI | MI SOL DO RE | MI',
+  'FA FA FA FA | FA MI MI MI | MI RE RE MI | RE SOL',
+  'MI MI MI | MI MI MI | MI SOL DO RE | MI',
+  'FA FA FA FA | FA MI MI MI | SOL SOL FA RE | DO',
+  'SOL MI RE DO | SOL | SOL MI RE DO | LA',
+  'LA FA MI RE | SI | SOL SOL FA RE | MI',
+  'SOL MI RE DO | SOL | SOL MI RE DO | LA',
+  'LA FA MI RE | SOL SOL SOL SOL | LA SOL FA RE | DO'
+]
+const starts=[],ends=new Set(),bells=[]
+for(const line of lines){
+  starts.push(bells.length)
+  for(const group of line.split(' | ')){
+    for(const name of group.split(' '))bells.push(names.indexOf(name[0]+name.slice(1).toLowerCase()))
+    ends.add(bells.length)
+  }
+}
+exercises.push(bells)
+fingerings.push(bells.map(step=>[1,2,3,4,5,4,5][step]))
 let fingers
 let drag=null
 let score, position, previous, candidate, frames
@@ -65,16 +86,18 @@ function start(sequence, digits){
   const versionTwo = $('lesson').selectedIndex===3
   $('octaveHint').textContent=versionTwo?'El número junto a la nota indica la octava. Do4 es el Do central.':'La marca ′ indica la octava superior.'
   $('meter').textContent=versionTwo?'3/4 · A tu ritmo':''
+  $('lines').style.display=score===bells?'flex':'none'
+  if(score===bells)$('octaveHint').textContent='Do4 es el Do central. Para La4 y Si4 desplaza la mano a la derecha.'
   let beats=4
   $('notes').innerHTML = score.map((step,i)=>{
     const y = 160-step*10
     const duration=versionTwo?eighths[i]:2
     beats+=duration
-    const barLine=versionTwo && beats%6===0
+    const barLine=score===bells?ends.has(i+1):versionTwo && beats%6===0
     return `<g transform="translate(${210+i*90} 0)" text-anchor="middle" fill="#213951" color="#213951">
       ${barLine?'<path d="M45 60V140" stroke="#718197" stroke-width="2"/>':''}
       <text y="29" font-size="29" font-weight="700" fill="#176bcc">${fingers[i]}</text>
-      <text y="216" font-size="26" font-weight="600">${names[step%7]}${versionTwo?4+Math.floor(step/7):step>=7?"′":""}</text>
+      <text y="216" font-size="26" font-weight="600">${names[step%7]}${versionTwo||score===bells?4+Math.floor(step/7):step>=7?"′":""}</text>
       <g transform="translate(0 ${y})">
       ${step===0?'<path d="M-21 0H21" stroke="currentColor" stroke-width="2"/>':''}
       <ellipse fill="${duration===4?'white':'currentColor'}" stroke="currentColor" stroke-width="2" rx="13" ry="9" transform="rotate(-18)"/>
@@ -116,7 +139,31 @@ staff.onlostpointercapture=event=>{
   $('notes').style.transition=''
   render()
 }
+function currentLine(){
+  return starts.findLastIndex(first=>first<=position)
+}
+function changeLine(delta){
+  const target=starts[currentLine()+delta]
+  if(target===undefined)return
+  position=target
+  frames=0
+  resetAttack()
+  for(const note of Array.from($('notes').children).slice(position))note.style.color=note.style.fill=''
+  render()
+  $('feedback').textContent='Continúa desde la nota resaltada.'
+}
+$('backLine').onclick=()=>changeLine(-1)
+$('nextLine').onclick=()=>changeLine(1)
 function render(){
+  if(score===bells){
+    const line=currentLine()
+    $('lineTitle').textContent=(line<4?'Coro':'Estrofa')+' · Pentagrama '+(line+1)+' de 8'
+    $('backLine').disabled=line===0
+    $('nextLine').disabled=line===7
+    Array.from($('notes').children).forEach((note,i)=>{
+      note.style.display=i>=starts[line] && i<(starts[line+1]??score.length)?'':'none'
+    })
+  }
   $('notes').style.transform = 'translateX('+(-90*Math.min(position,score.length-1))+'px)'
   $('bar').max = score.length
   $('bar').value = position
@@ -143,13 +190,13 @@ $('file').onchange = async event=>{
     $('feedback').textContent='Usa MusicXML sin comprimir de una sola melodía, de Do4 a La5, sin acordes, silencios ni alteraciones.'
     return
   }
-  exercises[4]=sequence
-  fingerings[4]=Array.from(xml.querySelectorAll('part note'),note=>{
+  exercises[5]=sequence
+  fingerings[5]=Array.from(xml.querySelectorAll('part note'),note=>{
     const digit=note.querySelector('fingering')?.textContent.trim()
     return /^[1-5]$/.test(digit)?digit:''
   })
-  $('lesson').options[4]=new Option(file.name,file.name,true,true)
-  start(sequence,fingerings[4])
+  $('lesson').options[5]=new Option(file.name,file.name,true,true)
+  start(sequence,fingerings[5])
   $('feedback').textContent='Partitura cargada. Practica a tu ritmo.'
 }
 
