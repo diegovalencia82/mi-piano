@@ -36,19 +36,19 @@ label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
 <svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de sol">
 <rect x="181" width="58" height="230" rx="20" fill="#dcf6e6"/>
 <path d="M0 60H700M0 80H700M0 100H700M0 120H700M0 140H700" stroke="#718197" stroke-width="2"/>
-<text x="108" y="30" font-size="23">8va</text><g id="notes"></g>
+<g id="notes"></g>
 <rect width="100" height="230" fill="white"/>
 <path d="M0 60H100M0 80H100M0 100H100M0 120H100M0 140H100" stroke="#718197" stroke-width="2"/>
 <text x="18" y="141" font-size="114" fill="#213951">𝄞</text>
 </svg></div>
 <div id="leftStaff" hidden><b style="color:#176bcc">Mano izquierda</b>
-<svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de fa">
+<svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de sol">
 <rect x="181" width="58" height="230" rx="20" fill="#deecff"/>
 <path d="M0 60H700M0 80H700M0 100H700M0 120H700M0 140H700" stroke="#718197" stroke-width="2"/>
-<text x="108" y="30" font-size="23">8va</text><g id="bass"></g>
+<g id="bass"></g>
 <rect width="100" height="230" fill="white"/>
 <path d="M0 60H100M0 80H100M0 100H100M0 120H100M0 140H100" stroke="#718197" stroke-width="2"/>
-<text x="18" y="121" font-size="86" fill="#213951">𝄢</text>
+<text x="18" y="141" font-size="114" fill="#213951">𝄞</text>
 </svg></div>
 <small>Desliza el pentagrama a la izquierda o derecha para elegir dónde empezar.</small>
 <section><progress id="bar"></progress><button id="restart">Reiniciar</button></section>
@@ -128,7 +128,7 @@ function start(sequence, digits){
   const mode=$('hand').value
   $('rightStaff').hidden=mode==='left'
   $('leftStaff').hidden=mode==='right'
-  $('octaveHint').textContent='8va indica que se toca una octava más arriba de lo escrito. Do4 es el Do central.'
+  $('octaveHint').textContent='Do4 es el Do central. Mi4 está en la primera línea de abajo y Mi5 en el último espacio.'
   drawStaff('notes',false)
   drawStaff('bass',true)
   render()
@@ -137,9 +137,14 @@ function drawStaff(id,left){
   let beats=4
   const versionTwo=$('lesson').selectedIndex===3
   $(id).innerHTML = score.map((step,i)=>{
-    const y = (left?110:160)-step*10
+    const heightStep=left?step:step+7
+    const y = 160-heightStep*10
     const digit=left?leftDigits[step]??[4,3,2,1,3][step-8]:step<8?rightDigits[step]:fingers[i]
-    const ledger=left && step>=7?'<path d="M-21 50H21'+(step>=9?'M-21 30H21':'')+(step>=11?'M-21 10H21':'')+'" transform="translate(0 '+(-y)+')" stroke="currentColor" stroke-width="2"/>':''
+    let ledger=''
+    for(let line=14;line<=heightStep;line+=2){
+      const offset=10*(heightStep-line)
+      ledger+='<path d="M-21 '+offset+'h42" stroke="currentColor" stroke-width="2"/>'
+    }
     const duration=versionTwo?eighths[i]:2
     beats+=duration
     const barLine=score===bells?ends.has(i+1):versionTwo && beats%6===0
@@ -149,11 +154,11 @@ function drawStaff(id,left){
       <text y="216" font-size="26" font-weight="600">${names[step%7]}${(left?4:5)+Math.floor(step/7)}</text>
       <g transform="translate(0 ${y})">
       ${ledger}
-      ${!left && step===0?'<path d="M-21 0H21" stroke="currentColor" stroke-width="2"/>':''}
+      ${heightStep===0?'<path d="M-21 0H21" stroke="currentColor" stroke-width="2"/>':''}
       <ellipse fill="${duration===4?'white':'currentColor'}" stroke="currentColor" stroke-width="2" rx="13" ry="9" transform="rotate(-18)"/>
-      <path d="${step<(left?1:6)?'M11 0v-55':'M-11 0v55'}" stroke="currentColor" stroke-width="3"/>
-      ${duration===1 && (!left||step<1)?'<path d="M11 -55 Q39 -33 24 -17 Q31 -32 11 -42Z"/>':''}
-      ${duration===1 && left && step>=1?'<path d="M-11 55 Q17 33 2 17 Q9 32 -11 42Z"/>':''}
+      <path d="${heightStep<6?'M11 0v-55':'M-11 0v55'}" stroke="currentColor" stroke-width="3"/>
+      ${duration===1 && heightStep<6?'<path d="M11 -55 Q39 -33 24 -17 Q31 -32 11 -42Z"/>':''}
+      ${duration===1 && heightStep>=6?'<path d="M-11 55 Q17 33 2 17 Q9 32 -11 42Z"/>':''}
       </g>
     </g>`
   }).join('')
