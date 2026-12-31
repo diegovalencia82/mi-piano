@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi piano</title>
+<style>
+body{background:#f6f4ee;color:#213951;font:17px system-ui;margin:5vh auto;width:min(94%,900px)}
+header,section{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{letter-spacing:-1px}
+button,select,label{font:inherit;border:1px solid #ced6da;border-radius:14px;background:white;padding:12px;color:inherit;cursor:pointer}
+button#mic{background:#23476a;color:white;border:none}
+main{background:white;border-radius:24px;padding:20px;margin:20px 0;overflow:hidden}
+svg{width:100%;display:block;margin:15px auto}
+#notes{transition:transform .45s ease}
+progress{accent-color:#008667;width:55%}
+strong{color:#007765}
+input{display:none}
+label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
+</style>
+<header><h1>Mi piano</h1><button id="mic">Activar micrófono</button></header>
+<section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option></select>
+<label>Cargar MusicXML<input id="file" type="file" accept=".xml,.musicxml"></label></section>
+<main>
+<section><strong id="goal"></strong><span id="count"></span></section>
+<svg viewBox="0 0 700 215" aria-label="Pentagrama en clave de sol">
+<rect x="181" width="58" height="215" rx="20" fill="#def5ef"/>
+<path d="M0 60H700M0 80H700M0 100H700M0 120H700M0 140H700" stroke="#718197" stroke-width="2"/>
+<g id="notes"></g>
+<rect width="100" height="215" fill="white"/>
+<path d="M0 60H100M0 80H100M0 100H100M0 120H100M0 140H100" stroke="#718197" stroke-width="2"/>
+<text x="18" y="141" font-size="114" fill="#213951">𝄞</text>
+</svg>
+<section><progress id="bar"></progress><button id="restart">Reiniciar</button></section>
+</main>
+<p id="feedback" role="status">Activa el micrófono y toca una nota a la vez en el Casio.</p>
+<small>Usa el sonido de piano sin acompañamiento. Suelta la tecla antes de repetir una nota. El audio se procesa en este dispositivo.</small>
+<script>
+const $ = id => document.getElementById(id)
+const names = ['Do','Re','Mi','Fa','Sol','La','Si']
+const pitches = [0,2,4,5,7,9,11]
+const exercises = [[0,1,2,1,0],[0,1,2,3,4,5,6,7]]
+let score, position, previous, candidate, frames
+function start(sequence){
+  score = sequence
+  position = frames = 0
+  previous = null
+  $('notes').innerHTML = score.map((step,i)=>{
+    const y = 160-step*10
+    return `<g transform="translate(${210+i*90} ${y})">
+      ${step===0?'<path d="M-21 0H21" stroke="currentColor" stroke-width="2"/>':''}
+      <ellipse rx="13" ry="9" transform="rotate(-18)"/>
+      <path d="${step<6?'M11 0v-55':'M-11 0v55'}" stroke="currentColor" stroke-width="3"/>
+    </g>`
+  }).join('')
+  render()
+}
+function render(){
+  $('notes').style.transform = 'translateX('+(-90*Math.min(position,score.length-1))+'px)'
+  $('bar').max = score.length
+  $('bar').value = position
+  $('count').textContent = position+' de '+score.length
+  $('goal').textContent = position===score.length?'¡Lo lograste!':'Toca '+names[score[position]%7]+(score[position]<7?' 4':' 5')
+}
+$('restart').onclick = ()=>start(score)
+$('lesson').onchange = ()=> start($('lesson').selectedIndex===2?uploaded:exercises[$('lesson').selectedIndex])
+let uploaded
+$('file').onchange = async event=>{
+  const file = event.target.files[0]
+  if(!file)return
+  const xml = new DOMParser().parseFromString(await file.text(),'application/xml')
+  const sequence = Array.from(xml.querySelectorAll('part note'),note=>{
+    const step = 'CDEFGAB'.indexOf(note.querySelector('step')?.textContent.trim())
+    const octave = Number(note.querySelector('octave')?.textContent)
+    return step<0||Number(note.querySelector('alter')?.textContent)||note.querySelector('chord')?-1:step+7*(octave-4)
+  })
+  if(xml.querySelectorAll('part').length!==1||!sequence.length||sequence.some(n=>n<0||n>12)){
+    $('feedback').textContent='Usa MusicXML sin comprimir de una sola melodía, de Do4 a La5, sin acordes, silencios ni alteraciones.'
+    return
+  }
+  uploaded=sequence
+  $('lesson').options[2]=new Option(file.name,file.name,true,true)
+  start(sequence)
+  $('feedback').textContent='Partitura cargada. Practica a tu ritmo.'
+}
+start(exercises[0])
+
+function detect(samples,rate){
+  const size = Math.floor(samples.length/2)
+  let energy=0
+  for(let i=0;i<size;i++) energy+=samples[i]**2
+  if(energy/size<0.00004)return null
+  let minimum=Infinity, best=0
+  for(let lag=Math.floor(rate/1050);lag<=Math.ceil(rate/235);lag++){
+    let difference=0
+    for(let i=0;i<size;i++) difference+=(samples[i]-samples[i+lag])**2
+    if(difference<minimum){
+      minimum=difference
+      best=lag
+    }else if(minimum<energy*0.16)break
+  }
+  if(minimum>energy*0.28)return null
+  return Math.round(69+12*Math.log2(rate/best/440))
+}
+let context,stream,timer
+function listen(analyser,samples){
+  analyser.getFloatTimeDomainData(samples)
+  const midi=detect(samples,context.sampleRate)
+  frames=midi===candidate?frames+1:1
+  candidate=midi
+  if(frames<3||previous===midi||position===score.length)return
+  previous=midi
+  if(midi===null)return
+  const step=score[position]
+  if(midi===60+pitches[step%7]+12*Math.floor(step/7)){
+    const note=$('notes').children[position++]
+    note.style.fill=note.style.color='#008667'
+    render()
+    $('feedback').textContent=position===score.length?'¡Ejercicio completo!':'¡Muy bien!'
+  }else{
+    $('feedback').textContent='Escuché '+['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'][midi%12]+(Math.floor(midi/12)-1)+'. Intenta otra vez.'
+  }
+}
+function stop(){
+  clearInterval(timer)
+  stream?.getTracks().forEach(track=>track.stop())
+  stream=null
+  context?.close()
+  context=null
+  $('mic').textContent='Activar micrófono'
+  $('feedback').textContent='Micrófono apagado.'
+}
+$('mic').onclick=async()=>{
+  if(stream)return stop()
+  $('mic').disabled=true
+  try{
+    context=new AudioContext()
+    await context.resume()
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+    const analyser=context.createAnalyser()
+    analyser.fftSize=4096
+    context.createMediaStreamSource(stream).connect(analyser)
+    const samples=new Float32Array(analyser.fftSize)
+    previous=null
+    frames=0
+    timer=setInterval(()=>listen(analyser,samples),40)
+    $('mic').textContent='Apagar micrófono'
+    $('feedback').textContent='Escuchando… Empieza en el Do central.'
+  }catch{
+    stop()
+    $('feedback').textContent='Abre la página por HTTPS y permite usar el micrófono en Chrome.'
+  }finally{
+    $('mic').disabled=false
+  }
+}
+window.addEventListener('pagehide',stop)
+</script>
+</html>
