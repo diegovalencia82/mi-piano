@@ -18,38 +18,53 @@ input{display:none}
 label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
 </style>
 <header><h1>Mi piano</h1><button id="mic">Activar micrófono</button></header>
-<section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option></select>
+<section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option><option selected>Feliz cumpleaños</option></select>
 <label>Cargar MusicXML<input id="file" type="file" accept=".xml,.musicxml"></label></section>
 <main>
 <section><strong id="goal"></strong><span id="count"></span></section>
-<svg viewBox="0 0 700 215" aria-label="Pentagrama en clave de sol">
-<rect x="181" width="58" height="215" rx="20" fill="#def5ef"/>
+<svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de sol">
+<rect x="181" width="58" height="230" rx="20" fill="#def5ef"/>
 <path d="M0 60H700M0 80H700M0 100H700M0 120H700M0 140H700" stroke="#718197" stroke-width="2"/>
 <g id="notes"></g>
-<rect width="100" height="215" fill="white"/>
+<rect width="100" height="230" fill="white"/>
 <path d="M0 60H100M0 80H100M0 100H100M0 120H100M0 140H100" stroke="#718197" stroke-width="2"/>
 <text x="18" y="141" font-size="114" fill="#213951">𝄞</text>
 </svg>
 <section><progress id="bar"></progress><button id="restart">Reiniciar</button></section>
 </main>
 <p id="feedback" role="status">Activa el micrófono y toca una nota a la vez en el Casio.</p>
-<small>Usa el sonido de piano sin acompañamiento. Suelta la tecla antes de repetir una nota. El audio se procesa en este dispositivo.</small>
+<small>Mano derecha · 1 pulgar · 2 índice · 3 medio · 4 anular · 5 meñique. La marca ′ indica la octava superior.<br>Usa el sonido de piano sin acompañamiento. Suelta la tecla antes de repetir una nota. El audio se procesa en este dispositivo.</small>
 <script>
 const $ = id => document.getElementById(id)
 const names = ['Do','Re','Mi','Fa','Sol','La','Si']
 const pitches = [0,2,4,5,7,9,11]
-const exercises = [[0,1,2,1,0],[0,1,2,3,4,5,6,7]]
+const exercises = [
+  [0,1,2,1,0],
+  [0,1,2,3,4,5,6,7],
+  [4,4,5,4,7,6, 4,4,5,4,8,7, 4,4,11,9,7,6,5, 10,10,9,7,8,7]
+]
+const fingerings = [
+  '12321',
+  '12312345',
+  '1121431121541153132554232'
+]
+let fingers
 let score, position, previous, candidate, frames
-function start(sequence){
+function start(sequence, digits){
+  fingers = digits
   score = sequence
   position = frames = 0
   previous = null
   $('notes').innerHTML = score.map((step,i)=>{
     const y = 160-step*10
-    return `<g transform="translate(${210+i*90} ${y})">
+    return `<g transform="translate(${210+i*90} 0)" text-anchor="middle" fill="#213951" color="#213951">
+      <text y="29" font-size="29" font-weight="700" fill="#176bcc">${fingers[i]}</text>
+      <text y="216" font-size="26" font-weight="600">${names[step%7]}${step>=7?"′":""}</text>
+      <g transform="translate(0 ${y})">
       ${step===0?'<path d="M-21 0H21" stroke="currentColor" stroke-width="2"/>':''}
       <ellipse rx="13" ry="9" transform="rotate(-18)"/>
       <path d="${step<6?'M11 0v-55':'M-11 0v55'}" stroke="currentColor" stroke-width="3"/>
+      </g>
     </g>`
   }).join('')
   render()
@@ -61,9 +76,13 @@ function render(){
   $('count').textContent = position+' de '+score.length
   $('goal').textContent = position===score.length?'¡Lo lograste!':'Toca '+names[score[position]%7]+(score[position]<7?' 4':' 5')
 }
-$('restart').onclick = ()=>start(score)
-$('lesson').onchange = ()=> start($('lesson').selectedIndex===2?uploaded:exercises[$('lesson').selectedIndex])
-let uploaded
+$('restart').onclick = ()=>start(score,fingers)
+$('lesson').onchange = ()=>{
+  const index = $('lesson').selectedIndex
+  start(exercises[index],fingerings[index])
+  $('feedback').textContent='Toca una nota a la vez.'
+}
+
 $('file').onchange = async event=>{
   const file = event.target.files[0]
   if(!file)return
@@ -77,12 +96,16 @@ $('file').onchange = async event=>{
     $('feedback').textContent='Usa MusicXML sin comprimir de una sola melodía, de Do4 a La5, sin acordes, silencios ni alteraciones.'
     return
   }
-  uploaded=sequence
-  $('lesson').options[2]=new Option(file.name,file.name,true,true)
-  start(sequence)
+  exercises[3]=sequence
+  fingerings[3]=Array.from(xml.querySelectorAll('part note'),note=>{
+    const digit=note.querySelector('fingering')?.textContent.trim()
+    return /^[1-5]$/.test(digit)?digit:''
+  })
+  $('lesson').options[3]=new Option(file.name,file.name,true,true)
+  start(sequence,fingerings[3])
   $('feedback').textContent='Partitura cargada. Practica a tu ritmo.'
 }
-start(exercises[0])
+start(exercises[2],fingerings[2])
 
 function detect(samples,rate){
   const size = Math.floor(samples.length/2)
