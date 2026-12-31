@@ -34,7 +34,7 @@ label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
 <section><progress id="bar"></progress><button id="restart">Reiniciar</button></section>
 </main>
 <p id="feedback" role="status">Activa el micrófono y toca una nota a la vez en el Casio.</p>
-<small>Mano derecha · 1 pulgar · 2 índice · 3 medio · 4 anular · 5 meñique. La marca ′ indica la octava superior.<br>Usa el sonido de piano sin acompañamiento. Suelta la tecla antes de repetir una nota. El audio se procesa en este dispositivo.</small>
+<small>Mano derecha · 1 pulgar · 2 índice · 3 medio · 4 anular · 5 meñique. <span id="octaveHint">La marca ′ indica la octava superior.</span><br>Usa el sonido de piano sin acompañamiento. Suelta la tecla antes de repetir una nota. El audio se procesa en este dispositivo.</small>
 <script>
 const $ = id => document.getElementById(id)
 const names = ['Do','Re','Mi','Fa','Sol','La','Si']
@@ -60,6 +60,7 @@ function start(sequence, digits){
   position = frames = 0
   resetAttack()
   const versionTwo = $('lesson').selectedIndex===3
+  $('octaveHint').textContent=versionTwo?'El número junto a la nota indica la octava. Do4 es el Do central.':'La marca ′ indica la octava superior.'
   $('meter').textContent=versionTwo?'3/4 · A tu ritmo':''
   let beats=4
   $('notes').innerHTML = score.map((step,i)=>{
@@ -70,7 +71,7 @@ function start(sequence, digits){
     return `<g transform="translate(${210+i*90} 0)" text-anchor="middle" fill="#213951" color="#213951">
       ${barLine?'<path d="M45 60V140" stroke="#718197" stroke-width="2"/>':''}
       <text y="29" font-size="29" font-weight="700" fill="#176bcc">${fingers[i]}</text>
-      <text y="216" font-size="26" font-weight="600">${names[step%7]}${step>=7?"′":""}</text>
+      <text y="216" font-size="26" font-weight="600">${names[step%7]}${versionTwo?4+Math.floor(step/7):step>=7?"′":""}</text>
       <g transform="translate(0 ${y})">
       ${step===0?'<path d="M-21 0H21" stroke="currentColor" stroke-width="2"/>':''}
       <ellipse fill="${duration===4?'white':'currentColor'}" stroke="currentColor" stroke-width="2" rx="13" ry="9" transform="rotate(-18)"/>
