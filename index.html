@@ -19,6 +19,11 @@ label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
 </style>
 <header><h1>Mi piano</h1><button id="mic">Activar micrófono</button></header>
 <section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option><option>Feliz cumpleaños</option><option selected>Feliz cumpleaños · Versión 2</option><option>Cascabel (Jingle Bells)</option></select><select id="hand" aria-label="Mano"><option value="right">Mano derecha</option><option value="left">Mano izquierda</option><option value="both">Ambas manos</option></select>
+<select id="clef" aria-label="Clave musical">
+<option value="sol">Clave de sol</option>
+<option value="fa">Clave de fa</option>
+<option value="mixed">Sol derecha · Fa izquierda</option>
+</select>
 <label>Cargar MusicXML<input id="file" type="file" accept=".xml,.musicxml"></label></section>
 <section style="margin-top:16px"><button id="practice">Práctica</button><button id="guide">Posición de las manos</button></section>
 <div id="diagram" hidden style="background:white;padding:16px;border-radius:20px;margin-top:16px">
@@ -34,21 +39,21 @@ label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
 <strong id="meter"></strong>
 <div id="rightStaff"><b style="color:#087b42">Mano derecha</b>
 <svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de sol">
-<rect x="181" width="58" height="230" rx="20" fill="#dcf6e6"/>
-<path d="M0 60H700M0 80H700M0 100H700M0 120H700M0 140H700" stroke="#718197" stroke-width="2"/>
+<rect x="181" width="58" y="-120" height="360" rx="20" fill="#dcf6e6"/>
+<path d="M0 60H900M0 80H900M0 100H900M0 120H900M0 140H900" stroke="#718197" stroke-width="2"/>
 <g id="notes"></g>
 <rect width="100" height="230" fill="white"/>
 <path d="M0 60H100M0 80H100M0 100H100M0 120H100M0 140H100" stroke="#718197" stroke-width="2"/>
-<text x="18" y="141" font-size="114" fill="#213951">𝄞</text>
+<text class="symbol" x="18" y="141" font-size="114" fill="#213951">𝄞</text>
 </svg></div>
 <div id="leftStaff" hidden><b style="color:#176bcc">Mano izquierda</b>
 <svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de sol">
-<rect x="181" width="58" height="230" rx="20" fill="#deecff"/>
-<path d="M0 60H700M0 80H700M0 100H700M0 120H700M0 140H700" stroke="#718197" stroke-width="2"/>
+<rect x="181" width="58" y="-120" height="360" rx="20" fill="#deecff"/>
+<path d="M0 60H900M0 80H900M0 100H900M0 120H900M0 140H900" stroke="#718197" stroke-width="2"/>
 <g id="bass"></g>
 <rect width="100" height="230" fill="white"/>
 <path d="M0 60H100M0 80H100M0 100H100M0 120H100M0 140H100" stroke="#718197" stroke-width="2"/>
-<text x="18" y="141" font-size="114" fill="#213951">𝄞</text>
+<text class="symbol" x="18" y="141" font-size="114" fill="#213951">𝄞</text>
 </svg></div>
 <small>Desliza el pentagrama a la izquierda o derecha para elegir dónde empezar.</small>
 <section><progress id="bar"></progress><button id="restart">Reiniciar</button></section>
@@ -128,16 +133,28 @@ function start(sequence, digits){
   const mode=$('hand').value
   $('rightStaff').hidden=mode==='left'
   $('leftStaff').hidden=mode==='right'
-  $('octaveHint').textContent='Do4 es el Do central. Mi4 está en la primera línea de abajo y Mi5 en el último espacio.'
+  $('octaveHint').textContent='Do4 es el Do central. Cambiar la clave conserva la tecla que debes tocar.'
   drawStaff('notes',false)
   drawStaff('bass',true)
   render()
 }
 function drawStaff(id,left){
+  const staff=$(id).closest('svg')
+  const bassClef=$('clef').value==='fa'||(left && $('clef').value==='mixed')
+  const symbol=staff.querySelector('.symbol')
+  symbol.textContent=bassClef?'𝄢':'𝄞'
+  symbol.setAttribute('y',bassClef?121:141)
+  symbol.setAttribute('font-size',bassClef?86:114)
+  staff.setAttribute('aria-label','Pentagrama en clave de '+(bassClef?'fa':'sol'))
+  const highest=score.reduce((highest,n)=>Math.max(highest,n),0)
+  const top=Math.min(0,110-10*highest-(left?0:70)-(bassClef?120:0))
+  staff.setAttribute('viewBox','0 '+top+' 900 '+(230-top))
+  staff.querySelector('rect[width="100"]').setAttribute('y',top)
+  staff.querySelector('rect[width="100"]').setAttribute('height',230-top)
   let beats=4
   const versionTwo=$('lesson').selectedIndex===3
   $(id).innerHTML = score.map((step,i)=>{
-    const heightStep=left?step:step+7
+    const heightStep=step+(left?0:7)+(bassClef?12:0)
     const y = 160-heightStep*10
     const digit=left?leftDigits[step]??[4,3,2,1,3][step-8]:step<8?rightDigits[step]:fingers[i]
     let ledger=''
@@ -150,7 +167,7 @@ function drawStaff(id,left){
     const barLine=score===bells?ends.has(i+1):versionTwo && beats%6===0
     return `<g transform="translate(${210+i*90} 0)" text-anchor="middle" fill="#213951" color="#213951">
       ${barLine?'<path d="M45 60V140" stroke="#718197" stroke-width="2"/>':''}
-      <text y="29" font-size="29" font-weight="700" fill="${left?'#176bcc':'#087b42'}">${digit}</text>
+      <text y="${29+top}" font-size="29" font-weight="700" fill="${left?'#176bcc':'#087b42'}">${digit}</text>
       <text y="216" font-size="26" font-weight="600">${names[step%7]}${(left?4:5)+Math.floor(step/7)}</text>
       <g transform="translate(0 ${y})">
       ${ledger}
@@ -163,6 +180,14 @@ function drawStaff(id,left){
     </g>`
   }).join('')
  }
+$('clef').onchange=()=>{
+  drawStaff('notes',false)
+  drawStaff('bass',true)
+  for(const track of tracks){
+    for(const note of Array.from(track.children).slice(0,position))note.style.fill=note.style.color='#008667'
+  }
+  render()
+}
 const tracks=[$('notes'),$('bass')]
 $('hand').onchange=()=>{
   start(score,fingers)
@@ -179,7 +204,7 @@ staff.onpointermove=event=>{
   const distance=drag.x-event.clientX
   if(!drag.moved && Math.abs(distance)<6)return
   drag.moved=true
-  const offset=distance*700/staff.getBoundingClientRect().width/90
+  const offset=distance*staff.viewBox.baseVal.width/staff.getBoundingClientRect().width/90
   drag.target=Math.max(0,Math.min(score.length-1,drag.origin+offset))
   for(const track of tracks)track.style.transition='none'
   for(const track of tracks)track.style.transform='translateX('+(-90*drag.target)+'px)'
