@@ -11,7 +11,7 @@ button,select,label{font:inherit;border:1px solid #ced6da;border-radius:14px;bac
 button#mic{background:#23476a;color:white;border:none}
 main{background:white;border-radius:24px;padding:20px;margin:20px 0;overflow:hidden}
 svg{width:100%;display:block;margin:15px auto}
-#notes{transition:transform .45s ease}
+#notes{transition:transform .09s linear}
 progress{accent-color:#008667;width:55%}
 strong{color:#007765}
 input{display:none}
@@ -54,7 +54,7 @@ function start(sequence, digits){
   fingers = digits
   score = sequence
   position = frames = 0
-  previous = null
+  resetAttack()
   $('notes').innerHTML = score.map((step,i)=>{
     const y = 160-step*10
     return `<g transform="translate(${210+i*90} 0)" text-anchor="middle" fill="#213951" color="#213951">
@@ -125,14 +125,36 @@ function detect(samples,rate){
   return Math.round(69+12*Math.log2(rate/best/440))
 }
 let context,stream,timer
+let lastLevel, lastHit, quietFrames, attackTime
+
+function resetAttack(){
+  previous=null
+  lastLevel=quietFrames=0
+  lastHit=attackTime=-Infinity
+}
+
+function trackAttack(samples,now){
+  // Measure the newest audio separately so a fresh strike can interrupt a ringing note.
+  let energy=0
+  for(let i=samples.length-512;i<samples.length;i++) energy+=samples[i]**2
+  const level=Math.sqrt(energy/512)
+  if(level>0.008 && level>lastLevel*1.65 && now-lastHit>85) attackTime=now
+  lastLevel=level
+  quietFrames=level<0.005?quietFrames+1:0
+  if(quietFrames>=2) previous=null
+}
 function listen(analyser,samples){
   analyser.getFloatTimeDomainData(samples)
+  const now=context.currentTime*1000
+  trackAttack(samples,now)
   const midi=detect(samples,context.sampleRate)
   frames=midi===candidate?frames+1:1
   candidate=midi
-  if(frames<3||previous===midi||position===score.length)return
+  if(midi===null||frames<2||position===score.length)return
+  if(previous===midi && now-attackTime>65)return
   previous=midi
-  if(midi===null)return
+  lastHit=now
+  attackTime=-Infinity
   const step=score[position]
   if(midi===60+pitches[step%7]+12*Math.floor(step/7)){
     const note=$('notes').children[position++]
@@ -160,14 +182,14 @@ $('mic').onclick=async()=>{
     await context.resume()
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
     const analyser=context.createAnalyser()
-    analyser.fftSize=4096
+    analyser.fftSize=2048
     context.createMediaStreamSource(stream).connect(analyser)
     const samples=new Float32Array(analyser.fftSize)
-    previous=null
+    resetAttack()
     frames=0
-    timer=setInterval(()=>listen(analyser,samples),40)
+    timer=setInterval(()=>listen(analyser,samples),12)
     $('mic').textContent='Apagar micrófono'
-    $('feedback').textContent='Escuchando… Empieza en el Do central.'
+    $('feedback').textContent='Escuchando… Sigue la nota resaltada.'
   }catch{
     stop()
     $('feedback').textContent='Abre la página por HTTPS y permite usar el micrófono en Chrome.'
