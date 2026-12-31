@@ -11,76 +11,35 @@ button,select,label{font:inherit;border:1px solid #ced6da;border-radius:14px;bac
 button#mic{background:#23476a;color:white;border:none}
 main{background:white;border-radius:24px;padding:20px;margin:20px 0;overflow:hidden}
 svg{touch-action:pan-y;user-select:none;cursor:grab;width:100%;display:block;margin:15px auto}
-#notes,#bass{transition:transform .09s linear}
+#notes{transition:transform .09s linear}
 progress{accent-color:#008667;width:55%}
 strong{color:#007765}
 input{display:none}
 label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
 </style>
 <header><h1>Mi piano</h1><button id="mic">Activar micrófono</button></header>
-<section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option><option>Feliz cumpleaños</option><option selected>Feliz cumpleaños · Versión 2</option><option>Cascabel (Jingle Bells)</option></select><select id="hand" aria-label="Mano"><option value="right">Mano derecha</option><option value="left">Mano izquierda</option><option value="both">Ambas manos</option></select>
-<select id="clef" aria-label="Clave musical">
-<option value="sol">Clave de sol</option>
-<option value="fa">Clave de fa</option>
-<option value="mixed">Sol derecha · Fa izquierda</option>
-</select>
+<section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option><option>Feliz cumpleaños</option><option selected>Feliz cumpleaños · Versión 2</option><option>Cascabel (Jingle Bells)</option></select>
 <label>Cargar MusicXML<input id="file" type="file" accept=".xml,.musicxml"></label></section>
-<section style="margin-top:16px"><button id="practice">Práctica</button><button id="guide">Posición de las manos</button></section>
-<div id="diagram" hidden style="background:white;padding:16px;border-radius:20px;margin-top:16px">
-<h2>Escala de Do mayor</h2>
-<p>Busca el Do central (Do4). Coloca allí el meñique izquierdo y pon el pulgar derecho en Do5, ocho teclas blancas contando desde Do4.</p>
-<div id="keys"></div>
-<p>1 pulgar · 2 índice · 3 medio · 4 anular · 5 meñique</p>
-<p>Al subir, pasa el pulgar derecho por debajo del medio para llegar a Fa. Con la izquierda, pasa el medio por encima del pulgar para llegar a La.</p>
-</div>
-<main id="practiceArea">
+<main>
 <section><strong id="goal"></strong><span id="count"></span></section>
 <section id="lines" style="display:none"><button id="backLine" aria-label="Pentagrama anterior">←</button><strong id="lineTitle"></strong><button id="nextLine" aria-label="Pentagrama siguiente">→</button></section>
 <strong id="meter"></strong>
-<div id="rightStaff"><b style="color:#087b42">Mano derecha</b>
 <svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de sol">
-<rect x="181" width="58" y="-120" height="360" rx="20" fill="#dcf6e6"/>
-<path d="M0 60H900M0 80H900M0 100H900M0 120H900M0 140H900" stroke="#718197" stroke-width="2"/>
+<rect x="181" width="58" height="230" rx="20" fill="#def5ef"/>
+<path d="M0 60H700M0 80H700M0 100H700M0 120H700M0 140H700" stroke="#718197" stroke-width="2"/>
 <g id="notes"></g>
 <rect width="100" height="230" fill="white"/>
 <path d="M0 60H100M0 80H100M0 100H100M0 120H100M0 140H100" stroke="#718197" stroke-width="2"/>
-<text class="symbol" x="18" y="141" font-size="114" fill="#213951">𝄞</text>
-</svg></div>
-<div id="leftStaff" hidden><b style="color:#176bcc">Mano izquierda</b>
-<svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de sol">
-<rect x="181" width="58" y="-120" height="360" rx="20" fill="#deecff"/>
-<path d="M0 60H900M0 80H900M0 100H900M0 120H900M0 140H900" stroke="#718197" stroke-width="2"/>
-<g id="bass"></g>
-<rect width="100" height="230" fill="white"/>
-<path d="M0 60H100M0 80H100M0 100H100M0 120H100M0 140H100" stroke="#718197" stroke-width="2"/>
-<text class="symbol" x="18" y="141" font-size="114" fill="#213951">𝄞</text>
-</svg></div>
+<text x="18" y="141" font-size="114" fill="#213951">𝄞</text>
+</svg>
 <small>Desliza el pentagrama a la izquierda o derecha para elegir dónde empezar.</small>
 <section><progress id="bar"></progress><button id="restart">Reiniciar</button></section>
 </main>
 <p id="feedback" role="status">Activa el micrófono y toca una nota a la vez en el Casio.</p>
-<small>1 pulgar · 2 índice · 3 medio · 4 anular · 5 meñique. <span id="octaveHint">La marca ′ indica la octava superior.</span><br>Usa el sonido de piano sin acompañamiento. Suelta la tecla antes de repetir una nota. El audio se procesa en este dispositivo.</small>
+<small>Mano derecha · 1 pulgar · 2 índice · 3 medio · 4 anular · 5 meñique. <span id="octaveHint">La marca ′ indica la octava superior.</span><br>Usa el sonido de piano sin acompañamiento. Suelta la tecla antes de repetir una nota. El audio se procesa en este dispositivo.</small>
 <script>
 const $ = id => document.getElementById(id)
 const names = ['Do','Re','Mi','Fa','Sol','La','Si']
-const rightDigits=[1,2,3,1,2,3,4,5]
-const leftDigits=[5,4,3,2,1,3,2,1]
-function showGuide(open){
-  $('diagram').hidden=!open
-  $('practiceArea').hidden=open
-  $('practice').style.background=open?'white':'#def5ef'
-  $('guide').style.background=open?'#def5ef':'white'
-  if(open && stream)stop()
-}
-$('guide').onclick=()=>showGuide(true)
-$('practice').onclick=()=>showGuide(false)
-function keyboard(left){
-  const color=left?'#176bcc':'#087b42'
-  const digits=left?leftDigits:rightDigits
-  return '<h3 style="color:'+color+'">'+(left?'Mano izquierda':'Mano derecha')+'</h3><svg style="touch-action:auto;cursor:default" viewBox="0 0 724 212">'+digits.map((d,i)=>
-    '<rect x="'+(2+i*90)+'" y="2" width="90" height="158" rx="5" fill="'+(left?'#e5efff':'#e3f7eb')+'" stroke="#64748b"/><text x="'+(47+i*90)+'" y="139" text-anchor="middle" font-size="24">'+names[i%7]+((left?4:5)+(i===7?1:0))+'</text><text x="'+(47+i*90)+'" y="199" text-anchor="middle" font-size="32" font-weight="bold" fill="'+color+'">'+d+'</text>').join('')+[1,2,4,5,6].map(i=>'<rect x="'+(90*i-22)+'" y="2" width="48" height="96" rx="4" fill="#212431"/>').join('')+'</svg>'
-}
-$('keys').innerHTML=keyboard(true)+keyboard(false)
 const pitches = [0,2,4,5,7,9,11]
 const exercises = [
   [0,1,2,1,0],
@@ -129,71 +88,27 @@ function start(sequence, digits){
   $('meter').textContent=versionTwo?'3/4 · A tu ritmo':''
   $('lines').style.display=score===bells?'flex':'none'
   if(score===bells)$('octaveHint').textContent='Do4 es el Do central. Para La4 y Si4 desplaza la mano a la derecha.'
-
-  const mode=$('hand').value
-  $('rightStaff').hidden=mode==='left'
-  $('leftStaff').hidden=mode==='right'
-  $('octaveHint').textContent='Do4 es el Do central. Cambiar la clave conserva la tecla que debes tocar.'
-  drawStaff('notes',false)
-  drawStaff('bass',true)
-  render()
-}
-function drawStaff(id,left){
-  const staff=$(id).closest('svg')
-  const bassClef=$('clef').value==='fa'||(left && $('clef').value==='mixed')
-  const symbol=staff.querySelector('.symbol')
-  symbol.textContent=bassClef?'𝄢':'𝄞'
-  symbol.setAttribute('y',bassClef?121:141)
-  symbol.setAttribute('font-size',bassClef?86:114)
-  staff.setAttribute('aria-label','Pentagrama en clave de '+(bassClef?'fa':'sol'))
-  const highest=score.reduce((highest,n)=>Math.max(highest,n),0)
-  const top=Math.min(0,110-10*highest-(left?0:70)-(bassClef?120:0))
-  staff.setAttribute('viewBox','0 '+top+' 900 '+(230-top))
-  staff.querySelector('rect[width="100"]').setAttribute('y',top)
-  staff.querySelector('rect[width="100"]').setAttribute('height',230-top)
   let beats=4
-  const versionTwo=$('lesson').selectedIndex===3
-  $(id).innerHTML = score.map((step,i)=>{
-    const heightStep=step+(left?0:7)+(bassClef?12:0)
-    const y = 160-heightStep*10
-    const digit=left?leftDigits[step]??[4,3,2,1,3][step-8]:step<8?rightDigits[step]:fingers[i]
-    let ledger=''
-    for(let line=14;line<=heightStep;line+=2){
-      const offset=10*(heightStep-line)
-      ledger+='<path d="M-21 '+offset+'h42" stroke="currentColor" stroke-width="2"/>'
-    }
+  $('notes').innerHTML = score.map((step,i)=>{
+    const y = 160-step*10
     const duration=versionTwo?eighths[i]:2
     beats+=duration
     const barLine=score===bells?ends.has(i+1):versionTwo && beats%6===0
     return `<g transform="translate(${210+i*90} 0)" text-anchor="middle" fill="#213951" color="#213951">
       ${barLine?'<path d="M45 60V140" stroke="#718197" stroke-width="2"/>':''}
-      <text y="${29+top}" font-size="29" font-weight="700" fill="${left?'#176bcc':'#087b42'}">${digit}</text>
-      <text y="216" font-size="26" font-weight="600">${names[step%7]}${(left?4:5)+Math.floor(step/7)}</text>
+      <text y="29" font-size="29" font-weight="700" fill="#176bcc">${fingers[i]}</text>
+      <text y="216" font-size="26" font-weight="600">${names[step%7]}${versionTwo||score===bells?4+Math.floor(step/7):step>=7?"′":""}</text>
       <g transform="translate(0 ${y})">
-      ${ledger}
-      ${heightStep===0?'<path d="M-21 0H21" stroke="currentColor" stroke-width="2"/>':''}
+      ${step===0?'<path d="M-21 0H21" stroke="currentColor" stroke-width="2"/>':''}
       <ellipse fill="${duration===4?'white':'currentColor'}" stroke="currentColor" stroke-width="2" rx="13" ry="9" transform="rotate(-18)"/>
-      <path d="${heightStep<6?'M11 0v-55':'M-11 0v55'}" stroke="currentColor" stroke-width="3"/>
-      ${duration===1 && heightStep<6?'<path d="M11 -55 Q39 -33 24 -17 Q31 -32 11 -42Z"/>':''}
-      ${duration===1 && heightStep>=6?'<path d="M-11 55 Q17 33 2 17 Q9 32 -11 42Z"/>':''}
+      <path d="${step<6?'M11 0v-55':'M-11 0v55'}" stroke="currentColor" stroke-width="3"/>
+      ${duration===1?'<path d="M11 -55 Q39 -33 24 -17 Q31 -32 11 -42Z"/>':''}
       </g>
     </g>`
   }).join('')
- }
-$('clef').onchange=()=>{
-  drawStaff('notes',false)
-  drawStaff('bass',true)
-  for(const track of tracks){
-    for(const note of Array.from(track.children).slice(0,position))note.style.fill=note.style.color='#008667'
-  }
   render()
 }
-const tracks=[$('notes'),$('bass')]
-$('hand').onchange=()=>{
-  start(score,fingers)
-  $('feedback').textContent=$('hand').value==='both'?'Toca las dos manos juntas. El micrófono sigue la nota superior.':'Toca una nota a la vez.'
-}
-for(const staff of document.querySelectorAll('main svg')){
+const staff=document.querySelector('svg')
 staff.onpointerdown=event=>{
   if(!event.isPrimary || event.button!==0)return
   staff.setPointerCapture(event.pointerId)
@@ -204,16 +119,16 @@ staff.onpointermove=event=>{
   const distance=drag.x-event.clientX
   if(!drag.moved && Math.abs(distance)<6)return
   drag.moved=true
-  const offset=distance*staff.viewBox.baseVal.width/staff.getBoundingClientRect().width/90
+  const offset=distance*700/staff.getBoundingClientRect().width/90
   drag.target=Math.max(0,Math.min(score.length-1,drag.origin+offset))
-  for(const track of tracks)track.style.transition='none'
-  for(const track of tracks)track.style.transform='translateX('+(-90*drag.target)+'px)'
+  $('notes').style.transition='none'
+  $('notes').style.transform='translateX('+(-90*drag.target)+'px)'
 }
 staff.onlostpointercapture=event=>{
   if(drag?.id!==event.pointerId)return
   if(drag.moved){
     position=Math.round(drag.target)
-    for(const track of tracks)for(const [i,note] of Array.from(track.children).entries()){
+    for(const [i,note] of Array.from($('notes').children).entries()){
       if(i>=position)note.style.fill=note.style.color=''
     }
     frames=0
@@ -221,9 +136,8 @@ staff.onlostpointercapture=event=>{
     $('feedback').textContent='Continúa desde la nota resaltada.'
   }
   drag=null
-  for(const track of tracks)track.style.transition=''
+  $('notes').style.transition=''
   render()
-}
 }
 function currentLine(){
   return starts.findLastIndex(first=>first<=position)
@@ -234,7 +148,7 @@ function changeLine(delta){
   position=target
   frames=0
   resetAttack()
-  for(const track of tracks)for(const note of Array.from(track.children).slice(position))note.style.color=note.style.fill=''
+  for(const note of Array.from($('notes').children).slice(position))note.style.color=note.style.fill=''
   render()
   $('feedback').textContent='Continúa desde la nota resaltada.'
 }
@@ -246,23 +160,18 @@ function render(){
     $('lineTitle').textContent=(line<4?'Coro':'Estrofa')+' · Pentagrama '+(line+1)+' de 8'
     $('backLine').disabled=line===0
     $('nextLine').disabled=line===7
-    for(const track of tracks)Array.from(track.children).forEach((note,i)=>{
+    Array.from($('notes').children).forEach((note,i)=>{
       note.style.display=i>=starts[line] && i<(starts[line+1]??score.length)?'':'none'
     })
   }
-  for(const track of tracks)track.style.transform = 'translateX('+(-90*Math.min(position,score.length-1))+'px)'
+  $('notes').style.transform = 'translateX('+(-90*Math.min(position,score.length-1))+'px)'
   $('bar').max = score.length
   $('bar').value = position
   $('count').textContent = position+' de '+score.length
-  const step=score[position]
-  const octave=5+Math.floor(step/7)
-  const label=names[step%7]
-  const mode=$('hand').value
-  $('goal').textContent=position===score.length?'¡Lo lograste!':'Toca '+(mode==='both'?label+(octave-1)+' + '+label+octave:label+(mode==='left'?octave-1:octave))
+  $('goal').textContent = position===score.length?'¡Lo lograste!':'Toca '+names[score[position]%7]+(score[position]<7?' 4':' 5')
 }
 $('restart').onclick = ()=>start(score,fingers)
 $('lesson').onchange = ()=>{
-  showGuide(false)
   const index = $('lesson').selectedIndex
   start(exercises[index],fingerings[index])
   $('feedback').textContent='Toca una nota a la vez.'
@@ -287,7 +196,6 @@ $('file').onchange = async event=>{
     return /^[1-5]$/.test(digit)?digit:''
   })
   $('lesson').options[5]=new Option(file.name,file.name,true,true)
-  showGuide(false)
   start(sequence,fingerings[5])
   $('feedback').textContent='Partitura cargada. Practica a tu ritmo.'
 }
@@ -299,7 +207,7 @@ function detect(samples,rate){
   for(let i=0;i<size;i++) energy+=samples[i]**2
   if(energy/size<0.00004)return null
   let minimum=Infinity, best=0
-  for(let lag=Math.floor(rate/1900);lag<=Math.ceil(rate/235);lag++){
+  for(let lag=Math.floor(rate/1050);lag<=Math.ceil(rate/235);lag++){
     let difference=0
     for(let i=0;i<size;i++) difference+=(samples[i]-samples[i+lag])**2
     if(difference<minimum){
@@ -343,12 +251,9 @@ function listen(analyser,samples){
   lastHit=now
   attackTime=-Infinity
   const step=score[position]
-  if(midi===($('hand').value==='left'?60:72)+pitches[step%7]+12*Math.floor(step/7)){
-    for(const track of tracks){
-      const note=track.children[position]
-      note.style.fill=note.style.color='#008667'
-    }
-    position++
+  if(midi===60+pitches[step%7]+12*Math.floor(step/7)){
+    const note=$('notes').children[position++]
+    note.style.fill=note.style.color='#008667'
     render()
     $('feedback').textContent=position===score.length?'¡Ejercicio completo!':'¡Muy bien!'
   }else{
@@ -365,7 +270,6 @@ function stop(){
   $('feedback').textContent='Micrófono apagado.'
 }
 $('mic').onclick=async()=>{
-  showGuide(false)
   if(stream)return stop()
   $('mic').disabled=true
   try{
