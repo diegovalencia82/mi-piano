@@ -18,10 +18,11 @@ input{display:none}
 label:focus-within,button:hover{box-shadow:0 0 0 3px #afdcd4}
 </style>
 <header><h1>Mi piano</h1><button id="mic">Activar micrófono</button></header>
-<section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option><option selected>Feliz cumpleaños</option></select>
+<section><select id="lesson" aria-label="Ejercicio"><option>Primeras tres notas</option><option>Escala de Do mayor</option><option>Feliz cumpleaños</option><option selected>Feliz cumpleaños · Versión 2</option></select>
 <label>Cargar MusicXML<input id="file" type="file" accept=".xml,.musicxml"></label></section>
 <main>
 <section><strong id="goal"></strong><span id="count"></span></section>
+<strong id="meter"></strong>
 <svg viewBox="0 0 700 230" aria-label="Pentagrama en clave de sol">
 <rect x="181" width="58" height="230" rx="20" fill="#def5ef"/>
 <path d="M0 60H700M0 80H700M0 100H700M0 120H700M0 140H700" stroke="#718197" stroke-width="2"/>
@@ -48,6 +49,9 @@ const fingerings = [
   '12312345',
   '1121431121541153132554232'
 ]
+exercises.push(exercises[2])
+fingerings.push(fingerings[2])
+const eighths = [1,1,2,2,2,4, 1,1,2,2,2,4, 1,1,2,2,2,2,2, 1,1,2,2,2,4]
 let fingers
 let score, position, previous, candidate, frames
 function start(sequence, digits){
@@ -55,15 +59,23 @@ function start(sequence, digits){
   score = sequence
   position = frames = 0
   resetAttack()
+  const versionTwo = $('lesson').selectedIndex===3
+  $('meter').textContent=versionTwo?'3/4 · A tu ritmo':''
+  let beats=4
   $('notes').innerHTML = score.map((step,i)=>{
     const y = 160-step*10
+    const duration=versionTwo?eighths[i]:2
+    beats+=duration
+    const barLine=versionTwo && beats%6===0
     return `<g transform="translate(${210+i*90} 0)" text-anchor="middle" fill="#213951" color="#213951">
+      ${barLine?'<path d="M45 60V140" stroke="#718197" stroke-width="2"/>':''}
       <text y="29" font-size="29" font-weight="700" fill="#176bcc">${fingers[i]}</text>
       <text y="216" font-size="26" font-weight="600">${names[step%7]}${step>=7?"′":""}</text>
       <g transform="translate(0 ${y})">
       ${step===0?'<path d="M-21 0H21" stroke="currentColor" stroke-width="2"/>':''}
-      <ellipse rx="13" ry="9" transform="rotate(-18)"/>
+      <ellipse fill="${duration===4?'white':'currentColor'}" stroke="currentColor" stroke-width="2" rx="13" ry="9" transform="rotate(-18)"/>
       <path d="${step<6?'M11 0v-55':'M-11 0v55'}" stroke="currentColor" stroke-width="3"/>
+      ${duration===1?'<path d="M11 -55 Q39 -33 24 -17 Q31 -32 11 -42Z"/>':''}
       </g>
     </g>`
   }).join('')
@@ -96,16 +108,16 @@ $('file').onchange = async event=>{
     $('feedback').textContent='Usa MusicXML sin comprimir de una sola melodía, de Do4 a La5, sin acordes, silencios ni alteraciones.'
     return
   }
-  exercises[3]=sequence
-  fingerings[3]=Array.from(xml.querySelectorAll('part note'),note=>{
+  exercises[4]=sequence
+  fingerings[4]=Array.from(xml.querySelectorAll('part note'),note=>{
     const digit=note.querySelector('fingering')?.textContent.trim()
     return /^[1-5]$/.test(digit)?digit:''
   })
-  $('lesson').options[3]=new Option(file.name,file.name,true,true)
-  start(sequence,fingerings[3])
+  $('lesson').options[4]=new Option(file.name,file.name,true,true)
+  start(sequence,fingerings[4])
   $('feedback').textContent='Partitura cargada. Practica a tu ritmo.'
 }
-start(exercises[2],fingerings[2])
+start(exercises[3],fingerings[3])
 
 function detect(samples,rate){
   const size = Math.floor(samples.length/2)
