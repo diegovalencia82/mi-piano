@@ -117,7 +117,7 @@ $('file').onchange = async event=>{
   start(sequence,fingerings[4])
   $('feedback').textContent='Partitura cargada. Practica a tu ritmo.'
 }
-start(exercises[3],fingerings[3])
+
 
 function detect(samples,rate){
   const size = Math.floor(samples.length/2)
@@ -210,5 +210,6 @@ $('mic').onclick=async()=>{
   }
 }
 window.addEventListener('pagehide',stop)
+start(exercises[3],fingerings[3])
 </script>
 </html>
